@@ -1,5 +1,18 @@
 [
   {
+    "title": "相机看见了水杯，机器人为什么还抓不到？理解坐标系与 TF",
+    "description": "从抓水杯任务理解坐标系、相机安装关系和 TF，用图解串起三维定位、坐标转换与抓取规划，掌握 ROS 2 中目标位置的使用和排查方法。",
+    "date": "2026-12-05",
+    "tags": [
+      "ROS 2",
+      "坐标变换",
+      "tf2",
+      "机器人视觉",
+      "具身智能"
+    ],
+    "href": "/posts/camera-to-robot-coordinate-transform/"
+  },
+  {
     "title": "机器人如何自主探索未知环境？理解 SLAM、Nav2 与前沿探索",
     "description": "从陌生房间建图出发，理解 SLAM、Nav2 与 explore_lite 的分工，以及前沿检测、目标选择和实际导航约束。",
     "date": "2026-11-25",

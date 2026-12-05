@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.math-block,.math-inline').forEach(el=>{try{katex.render(el.textContent,el,{displayMode:el.classList.contains('math-block'),throwOnError:true,strict:'warn',trust:false});el.dataset.rendered='true'}catch(error){el.classList.add('math-error');el.dataset.mathError=String(error)}})});
