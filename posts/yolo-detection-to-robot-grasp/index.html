@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"> <head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><title>从 YOLO 检测框到机器人抓取：目标位置是怎样算出来的？ | cisyam · 技术手记</title><meta content="从 YOLO 检测框、深度反投影、TF 坐标变换到抓取位姿，解释机器人如何把像素位置变成可执行目标。" name="description"/><link href="/favicon.svg" rel="icon"/><!-- 主题初始化：在页面渲染前读取偏好，避免暗色模式闪烁 --><script>try{document.documentElement.classList.toggle('dark',localStorage.getItem('sky-theme')==='dark')}catch{}</script><link href="/_astro/_page_.CDZEDPZI.css" rel="stylesheet"/><meta content="从 YOLO 检测框到机器人抓取：目标位置是怎样算出来的？" property="og:title"/><meta content="从 YOLO 检测框、深度反投影、TF 坐标变换到抓取位姿，解释机器人如何把像素位置变成可执行目标。" property="og:description"/><meta content="article" property="og:type"/><link href="/assets/journal.css?v=4e2482d400" rel="stylesheet"/><script defer="" src="/assets/journal.js?v=2b2e40638f"></script><link href="/assets/studio.css?v=5eb8f44405" rel="stylesheet"/><link href="/assets/editorial.css?v=20261030a" rel="stylesheet"/><link href="/assets/technical.css?v=534056559f" rel="stylesheet"/><script defer="" src="/assets/technical.js?v=b2d8808268"></script><link href="/assets/sky.css?v=c89e983f53" rel="stylesheet"/><link href="/posts/yolo-detection-to-robot-grasp/vla.css?v=1" rel="stylesheet"/><meta content="https://cisyam555.github.io/posts/yolo-detection-to-robot-grasp/" property="og:url"/><meta content="https://cisyam555.github.io/posts/yolo-detection-to-robot-grasp/assets/01-pipeline.svg" property="og:image"/><meta content="2026-11-07T12:00:00+08:00" property="article:published_time"/><link href="https://cisyam555.github.io/posts/yolo-detection-to-robot-grasp/" rel="canonical"/></head> <body class="journal-subpage vla-post" id="top"><nav aria-label="主导航" class="site-nav"><div class="nav-inner"><a class="brand" href="/"><svg aria-hidden="true" fill="none" viewbox="0 0 32 32"><path d="M11 8L3 16l8 8m10-16 8 8-8 8M19 4l-6 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"></path></svg><span>cisyam<span class="brand-dot">.</span><small>技术手记 / ENGINEERING JOURNAL</small></span></a><div class="nav-links" id="nav-links"><a href="/">首页</a><a href="/#featured">精选专题</a><a href="/archive/">文章归档</a><a href="/links/">友链</a><a href="/about/">关于我</a></div><div class="nav-actions"><button aria-label="搜索文章" class="search-open" id="search-open"><svg fill="none" height="17" stroke="currentColor" stroke-width="1.6" viewbox="0 0 24 24" width="17"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M16 16l5 5"></path></svg><kbd>⌘ K</kbd></button><a class="nav-github" href="https://github.com/cisyam555" rel="noopener noreferrer" target="_blank">GitHub ↗</a><a class="admin-entry" href="/admin/" title="使用 GitHub 登录文章管理后台">管理后台 ↗</a><button aria-label="切换主题" class="icon-button" id="theme-button">☾</button><button aria-expanded="false" aria-label="展开导航" class="icon-button menu-button" id="menu-button">☰</button></div></div></nav> <!-- 花瓣飘落粒子动画：全屏 canvas，固定在页面最底层 --> <!-- 搜索弹窗 --> <div class="mx-auto max-w-3xl px-4 md:px-6" style="padding-top: 7rem;"> <a class="mb-6 inline-block text-sm text-ink-500 transition hover:text-sakura-500 dark:text-ink-300" href="/">
+← 返回首页
+</a> <article class="glass rounded-3xl p-7 md:p-10"> <header class="border-b border-sakura-200/60 pb-6 dark:border-yoru-600"><div class="vla-meta"><span>技术图解 · 机器人视觉</span><time datetime="2026-12-13">2026.12.13</time></div><h1>从 YOLO 检测框到机器人抓取：目标位置是怎样算出来的？</h1><p class="vla-deck">从像素框到三维坐标，再到机器人可以执行的抓取位姿。</p><div class="vla-tags"><span>YOLO</span><span>机器人视觉</span><span>RGBD</span><span>ROS 2</span></div></header> <div class="prose-blog mt-8">
+<p>YOLO 在画面里框出了一个杯子，机器人就知道杯子在哪里了吗？还不知道。</p>
+<p>检测框只告诉我们目标在图像的哪个区域。机器人真正需要的是：目标距离相机多远、在机器人坐标系的什么位置、应该从哪个方向接近，以及这个位置是否满足机械臂和夹爪的约束。</p>
+<p>这篇文章把链路拆开：<strong>YOLO 检测 → 像素点 → 深度反投影 → 坐标变换 → 抓取位姿 → ROS 2 执行接口</strong>。</p>
+<h2 id="section-1">1. 先看完整链路：检测框只是起点</h2>
+<figure class="vla-source-figure article-lead"><a href="/posts/yolo-detection-to-robot-grasp/assets/01-pipeline.svg" rel="noopener" target="_blank"><img alt="从 YOLO 检测框到机器人位置的完整链路" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/01-pipeline.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>YOLO 常见输出包含类别、边界框和置信度。它回答的是“画面里可能有什么、位于哪里”，并没有自动完成相机标定、深度读取、坐标变换和机械臂规划。</p>
+<p>在八界这类 RGB-D 机器人系统中，像素框可以与彩色图、深度图和 TF 一起作为后续定位输入。接口定义中也能看到 <code>img_depth</code>、<code>img_rgb</code>、像素框和相机到目标的 TF 等字段；抓放结果还涉及 6D 位姿和抓取位姿。</p>
+<h2 id="section-2">2. 检测框怎样变成像素位置</h2>
+<figure class="vla-source-figure"><a href="/posts/yolo-detection-to-robot-grasp/assets/02-pixel-box.svg" rel="noopener" target="_blank"><img alt="检测框中心与深度取值策略" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/02-pixel-box.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>设 YOLO 输出矩形框：</p>
+<pre><code class="language-text">bbox = (x1, y1, x2, y2)
+</code></pre>
+<p>最简单的像素位置是中心点：</p>
+<pre><code class="language-text">u = (x1 + x2) / 2
+v = (y1 + y2) / 2
+</code></pre>
+<p>但中心点不一定适合抓取。目标被遮挡时，中心点可能落在背景；目标形状不规则时，框中心也可能远离可抓取区域。因此工程上常见的做法包括：在框内取有效深度的中位数、使用分割掩码，或者结合目标的几何形状选择抓取点。</p>
+<p><strong>框中心是像素坐标，不是机器人末端的目标位姿。</strong></p>
+<h2 id="section-3">3. 用深度把像素反投影成相机坐标</h2>
+<figure class="vla-source-figure"><a href="/posts/yolo-detection-to-robot-grasp/assets/03-deprojection.svg" rel="noopener" target="_blank"><img alt="像素坐标、深度与相机内参的反投影关系" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/03-deprojection.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>针孔相机模型下，如果像素位置为 <code>(u, v)</code>，深度为 <code>Z</code>，相机内参为 <code>fx、fy、cx、cy</code>，可以计算相机坐标系中的点：</p>
+<pre><code class="language-text">X = (u - cx) * Z / fx
+Y = (v - cy) * Z / fy
+Z = Z
+</code></pre>
+<p>这里最容易出错的是单位。深度图可能以毫米或其他编码保存，而公式中的长度单位必须与相机参数一致。深度为零、超出范围或落在无效区域时，不能继续把结果当成真实三维点。</p>
+<p>如果框内有多个深度采样点，应该先做有效性筛选，再使用中位数等稳健统计，避免单个空洞或背景点直接决定位置。</p>
+<h2 id="section-4">4. 为什么还需要 TF 和相机标定</h2>
+<figure class="vla-source-figure"><a href="/posts/yolo-detection-to-robot-grasp/assets/04-tf.svg" rel="noopener" target="_blank"><img alt="相机坐标到机器人基座坐标的 TF 变换" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/04-tf.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>相机坐标中的点还不能直接发送给机械臂。机器人需要把它转换到基座、世界或机械臂规划使用的坐标系。简化表示为：</p>
+<pre><code class="language-text">P_base = R * P_camera + t
+</code></pre>
+<p>其中 <code>R</code> 是旋转，<code>t</code> 是平移。它们来自相机外参或系统维护的 TF 关系。</p>
+<p>实际 ROS 2 消息中的 <code>frame_id</code> 和时间戳很重要。你必须知道这个点是在哪个坐标系、哪个时刻计算出来的。相机移动、机械臂运动或 TF 延迟时，旧变换可能不再适用。</p>
+<p><code>tf2</code> 可以帮助程序查询和组合坐标变换，但它不会自动修复错误的相机内参、外参或时间同步。</p>
+<h2 id="section-5">5. 从三维点到抓取位姿，还差什么</h2>
+<figure class="vla-source-figure"><a href="/posts/yolo-detection-to-robot-grasp/assets/05-grasp-interface.svg" rel="noopener" target="_blank"><img alt="检测目标到抓取位姿和执行约束" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/05-grasp-interface.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>一个三维点只表示目标位置，抓取通常还需要：</p>
+<ul>
+<li>末端接近方向和姿态；</li>
+<li>夹爪开口宽度；</li>
+<li>目标物体的尺寸或 6D 位姿；</li>
+<li>机械臂关节限位与工作空间检查；</li>
+<li>碰撞检查和动作失败处理。</li>
+</ul>
+<p>八界的 ROS 接口中有 <code>PoseSixD</code>、<code>GraspPlacePose</code> 等与抓放相关的数据结构，也有用于 6D 位姿和抓取检测的服务接口。这说明系统把“视觉定位”和“抓放执行”拆成了不同阶段。</p>
+<p>因此，一个合理的任务链路可能是：YOLO 或其他识别模块提供候选目标 → RGB-D 和标定关系提供空间位置 → 抓取模块生成候选位姿 → 机器人接口负责执行和反馈。</p>
+<p>YOLO 本身不会直接告诉你“机械臂应该用哪个关节角抓取”。</p>
+<h2 id="section-6">6. 真机里最危险的错误：得到一个看似合理的坐标</h2>
+<figure class="vla-source-figure"><a href="/posts/yolo-detection-to-robot-grasp/assets/06-failure.svg" rel="noopener" target="_blank"><img alt="从定位异常到拒绝执行的失败处理" decoding="async" height="470" loading="lazy" src="/posts/yolo-detection-to-robot-grasp/assets/06-failure.svg" width="1100"/></a><figcaption>技术示意 · 点击查看大图</figcaption></figure>
+<p>如果深度无效，程序仍然把零值或背景深度送入反投影，可能得到一个数值上完整、物理上错误的坐标。类似地，RGB 和深度没有正确对齐、TF 过期、相机标定偏差，也可能让目标位置偏移。</p>
+<p>因此，定位节点应该在执行前检查：</p>
+<ol>
+<li>检测框是否在图像范围内；</li>
+<li>置信度和类别是否满足任务阈值；</li>
+<li>框内是否有足够比例的有效深度；</li>
+<li>深度单位和相机内参是否匹配；</li>
+<li><code>frame_id</code>、时间戳和 TF 是否有效；</li>
+<li>生成的位姿是否通过工作空间、碰撞和夹爪约束。</li>
+</ol>
+<p>检查失败时，正确结果可以是“暂时不能定位”，然后等待新帧、重新检测或安全停止，而不是强行发出抓取动作。</p>
+<h2 id="section-7">7. 一段定位伪代码</h2>
+<p>下面是说明数据流的示意代码，未绑定某个 YOLO 或八界 SDK：</p>
+<pre><code class="language-python">def detect_to_robot_point(image, depth, camera_info, tf_buffer):
+    result = yolo.predict(image)
+    box = choose_target(result, class_name="cup")
+    if box is None:
+        return None
+
+    u, v = box.center()
+    z = robust_depth(depth, u, v)
+    if z is None:
+        return None
+
+    p_camera = deproject(u, v, z, camera_info)
+    transform = tf_buffer.lookup_transform(
+        target_frame="base_link",
+        source_frame=camera_info.frame_id,
+        stamp=image.header.stamp,
+    )
+    return transform_point(transform, p_camera)
+</code></pre>
+<p>真实项目还要补上检测结果时间、异常类型、姿态生成、限位检查和执行反馈。伪代码的价值是标出边界：YOLO 负责识别候选目标，后续模块负责把它变成机器人可以理解的空间信息。</p>
+<h2 id="section-8">总结</h2>
+<p>YOLO 检测框到机器人抓取之间，至少隔着四步：<strong>选择像素点、读取可靠深度、完成坐标变换、生成并检查抓取位姿</strong>。</p>
+<p>只画出一个框，说明视觉模型找到了目标；只有当深度、标定、TF、位姿和控制接口都对齐，机器人才可能把这个目标变成一次可执行的动作。</p>
+<p>这也是把计算机视觉接入八界机器人时最值得先弄清楚的边界：<strong>识别结果不是动作指令，像素坐标也不是机器人坐标。</strong></p>
+</div> </article> </div> <!-- 全站搜索数据 --> <footer class="site-footer"><div class="footer-top"><a class="footer-brand" href="/"><svg aria-hidden="true" fill="none" viewbox="0 0 32 32"><path d="M11 8L3 16l8 8m10-16 8 8-8 8M19 4l-6 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"></path></svg>cisyam<span>.</span></a><p>探索技术的边界，记录每一步成长。</p><a href="#top">BACK TO TOP ↑</a></div><div><span>© 2026 cisyam555 · cisyam · 技术手记</span><span>KEEP LEARNING. KEEP BUILDING.</span><a href="https://github.com/cisyam555" rel="noopener noreferrer" target="_blank">GitHub ↗</a></div><p class="scene-credit">场景图：<a href="https://www.ghibli.jp/works/laputa/" rel="noopener noreferrer" target="_blank">《天空之城》· 吉卜力工作室</a> © 1986 Hayao Miyazaki/Studio Ghibli</p></footer><dialog id="search-dialog"><form method="dialog"><label for="site-search">在小站里找一找</label><button aria-label="关闭搜索">×</button></form><input autocomplete="off" id="site-search" placeholder="输入标题或标签，例如 ROS、Python…" type="search"/><div aria-live="polite" id="search-results"></div><small>ESC 关闭 · Ctrl / ⌘ K 打开搜索</small></dialog></body> </html>
