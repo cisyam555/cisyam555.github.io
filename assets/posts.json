@@ -1,5 +1,16 @@
 [
   {
+    "title": "我们是怎么让机器人上完一节识字课的",
+    "description": "八界杯备赛记录，从家庭识字课选题、仿真试讲，到真机递教棍、开课前对准屏幕和调试语音节奏。",
+    "date": "2026-12-16",
+    "tags": [
+      "八界杯",
+      "机器人",
+      "项目复盘"
+    ],
+    "href": "/posts/bajie-hanzi-classroom/"
+  },
+  {
     "title": "从 YOLO 检测框到机器人抓取：目标位置是怎样算出来的？",
     "href": "/posts/yolo-detection-to-robot-grasp/",
     "description": "从 YOLO 检测框、深度反投影、TF 坐标变换到抓取位姿，解释机器人如何把像素位置变成可执行目标。",
