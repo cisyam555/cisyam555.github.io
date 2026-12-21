@@ -10,6 +10,21 @@
 
 「八界创造模式」的选手用 3D 打印做了不少专门给机器人使用的工具，让八界通过配合不同工具来完成更多任务。他还把这个想法放进了家庭场景，考虑如何为不同家庭成员定制服务。
 
+<figure>
+<img src="assets/creator-mode-process.jpg" alt="创造模式现场讲解，屏幕展示从需求提议到试用改进的 Skill 共创流程" width="1706" height="1279" loading="lazy" style="width:100%;height:auto;" />
+<figcaption>现场展示的创造模式 Skill 共创流程。</figcaption>
+</figure>
+
+现场展示把这个想法拆成了需求与提议、观察与构思、方案评审、制造与生成 Skill、试用与改进几个环节。家人提出日常需求，再一起讨论工具和动作怎么设计，试用之后继续调整。看到这张流程图，我对他如何把定制工具和家庭服务连起来，也有了更具体的理解。
+
+<figure>
+<video controls playsinline preload="metadata" poster="assets/creator-mode-video-poster.jpg" style="display:block;width:100%;height:auto;" aria-label="创造模式现场展示视频">
+<source src="assets/creator-mode-demo.mp4" type="video/mp4" />
+<a href="assets/creator-mode-demo.mp4">观看创造模式现场展示视频</a>
+</video>
+<figcaption>创造模式现场展示片段，屏幕中演示了多种配套工具的使用场景。</figcaption>
+</figure>
+
 我之前习惯把夹爪的限制直接当成方案的限制。这个东西不好夹，我就去想下一个东西。看到他做的工具，我才意识到，中间还有一步可以想：手上的硬件条件已经定了，但工具的形状、夹持的位置，甚至整个任务的做法，都可以重新设计。想清楚谁会用它、希望它帮什么忙之后，才知道该给机器人做哪件工具。
 
 我也很佩服他的现场表达。他做了不少东西，还能把工具、功能和家庭里的使用场景讲得有条理。以后准备演示时，我也想练习先用一句话说清楚机器人要帮谁做什么，再让观众看它当场怎么做。这样即使对方没接触过这台机器人，也有机会在演示开始前就知道该看哪里。
@@ -27,6 +42,11 @@
 ## 八界我的朋友：让人能自然地和机器人互动
 
 「八界我的朋友」让我印象最深的是它的互动。作品把跟随、帮忙拎包、拿手机拍照这些功能放进了日常场景，还让八界根据不同手势执行不同动作。看演示的时候，我很容易把自己代入进去。比如想让机器人跟上来，做一个它能理解的手势，就能接着往前走。
+
+<figure>
+<img src="assets/gesture-visual-interaction.jpg" alt="现场讲解以手势引导机械臂、以视觉实现随行的交互思路" width="1706" height="1279" loading="lazy" style="width:100%;height:auto;" />
+<figcaption>现场介绍的交互思路，以手势引导机械臂，以视觉实现随行。</figcaption>
+</figure>
 
 这让我想起自己之前做过的手势鼠标项目。我用 OpenCV 和 MediaPipe Hands 做手势识别，当时更关心的是能不能把手势映射成鼠标操作。现在再看这个项目，我想多测两件事：同一个手势在不同距离和光线下能不能稳定识别，手从一个姿势切换到另一个姿势时会不会误触发。对于机器人交互，后一个问题尤其值得留意。人只是顺手换了个姿势，机器人却把它当成了新指令，下一次互动时人就会变得小心翼翼。
 
