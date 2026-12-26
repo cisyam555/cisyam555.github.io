@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="690" viewBox="0 0 1160 690" role="img" aria-labelledby="title desc">
+<title id="title">YOLO OBB 三分支按类路由</title><desc id="desc">同一图片送入三个检测分支，按候选索引比较最大类别分数产生初选S和类别k。固定类别路由使用S或P0、P1、P2；右焊盘在S和加权W均预测该类时使用W。之后进行阈值过滤、旋转NMS和坐标还原。</desc>
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9" fill="#64748b"/></marker><style>text{font-family:"Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#172b43}.title{font-size:28px;font-weight:700}.sub{font-size:16px;fill:#52657d}.head{font-size:20px;font-weight:650}.body{font-size:17px}.small{font-size:15px;fill:#52657d}.box{fill:white;stroke:#bdcedd;stroke-width:1.5}.wire{fill:none;stroke:#64748b;stroke-width:2;marker-end:url(#arrow)}.blue{fill:#edf5ff;stroke:#8eb5e8;stroke-width:1.5}.amber{fill:#fff7e6;stroke:#d7b469;stroke-width:1.5}</style></defs>
+<rect width="1160" height="690" rx="20" fill="#f6f8fb"/>
+<text x="38" y="49" class="title">三分支按类路由：先初选，再按类别切换</text>
+<text x="38" y="80" class="sub">路由处理的是过滤前的完整候选向量：位置、尺寸、六类分数和角度</text>
+<rect x="35" y="174" width="165" height="132" rx="12" class="box"/><text x="63" y="212" class="head">同一输入图像</text><text x="55" y="246" class="small">1 × 3 × 640 × 640</text><text x="67" y="277" class="small">统一图像预处理</text>
+<rect x="255" y="112" width="175" height="68" rx="10" class="blue"/><text x="291" y="153" class="head">检测分支 P0</text>
+<rect x="255" y="207" width="175" height="68" rx="10" class="blue"/><text x="291" y="249" class="head">检测分支 P1</text>
+<rect x="255" y="302" width="175" height="68" rx="10" class="blue"/><text x="291" y="344" class="head">检测分支 P2</text>
+<path d="M200 240H225V146H255" class="wire"/><path d="M200 240H255" class="wire"/><path d="M225 240V336H255" class="wire"/>
+<rect x="492" y="168" width="254" height="145" rx="12" class="box"/><text x="520" y="202" class="head">按相同候选索引比较</text><text x="521" y="237" class="body">最高类别分数 → 初选 S</text><text x="521" y="271" class="body">初选类别 k 在此固定</text><text x="520" y="296" class="small">分支和类别并列时取较小编号</text>
+<path d="M430 146H460V198H492" class="wire"/><path d="M430 241H492" class="wire"/><path d="M430 336H460V283H492" class="wire"/>
+<rect x="800" y="110" width="325" height="260" rx="12" class="blue"/><text x="827" y="147" class="head">固定类别路由</text>
+<text x="827" y="184" class="body">正常、缺失 → 保留 S</text><text x="827" y="222" class="body">线圈偏移 → P0</text><text x="827" y="260" class="body">左焊盘杂铜 → P1</text><text x="827" y="298" class="body">线圈杂铜 → P2</text><text x="827" y="340" class="body">右焊盘杂铜 → 条件选择 W / S</text>
+<path d="M746 240H800" class="wire"/>
+<rect x="255" y="420" width="491" height="127" rx="12" class="amber"/><text x="281" y="455" class="head">右焊盘条件加权</text><text x="281" y="490" class="body">W = (0.6 × P0 + 0.3 × P1) + 0.1 × P2</text><text x="281" y="524" class="body">S 与 W 的最大分数类别均为 3 时才用 W</text>
+<text x="283" y="401" class="small">P0、P1、P2 共同计算 W</text><path d="M746 484H968V370" class="wire"/>
+<rect x="800" y="565" width="325" height="85" rx="12" class="box"/><text x="834" y="599" class="head">阈值过滤、旋转 NMS</text><text x="860" y="629" class="body">映射回原图坐标</text>
+<path d="M1100 370V565" class="wire"/>
+<text x="38" y="600" class="small">三个检测分支都要执行；单个 ONNX 不代表单模型计算成本。</text><text x="38" y="629" class="small">切换的是完整 11 维候选；输出类别改变后也不再次路由。</text>
+</svg>
